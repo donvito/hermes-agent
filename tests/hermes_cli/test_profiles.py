@@ -1896,3 +1896,72 @@ class TestProfilesToServe:
     def test_on_no_named_profiles_returns_just_default(self, profile_env):
         serve = profiles_to_serve(multiplex=True)
         assert [n for n, _ in serve] == ["default"]
+
+
+# ===================================================================
+# TestPreloadSkills — skills.preload seeding at profile creation
+# ===================================================================
+
+class TestPreloadSkills:
+    """Tests for create_profile(preload_skills=...) / write_profile_preload_skills."""
+
+    def test_fresh_create_writes_preload_config(self, profile_env):
+        profile_dir = create_profile(
+            "reviewer",
+            no_alias=True,
+            preload_skills=["contract-review", "case-summary"],
+        )
+
+        cfg = yaml.safe_load((profile_dir / "config.yaml").read_text())
+        assert cfg["skills"]["preload"] == ["contract-review", "case-summary"]
+
+    def test_clone_merges_preload_into_cloned_config(self, profile_env):
+        tmp_path = profile_env
+        default_home = tmp_path / ".hermes"
+        (default_home / "config.yaml").write_text(
+            "model:\n  provider: auto\nskills:\n  template_vars: true\n"
+        )
+
+        profile_dir = create_profile(
+            "coder",
+            clone_config=True,
+            no_alias=True,
+            preload_skills=["hermes-agent-dev"],
+        )
+
+        cfg = yaml.safe_load((profile_dir / "config.yaml").read_text())
+        # Cloned keys survive; preload is merged in, not clobbering the section.
+        assert cfg["model"]["provider"] == "auto"
+        assert cfg["skills"]["template_vars"] is True
+        assert cfg["skills"]["preload"] == ["hermes-agent-dev"]
+
+    def test_clone_carries_source_preload_without_flag(self, profile_env):
+        tmp_path = profile_env
+        default_home = tmp_path / ".hermes"
+        (default_home / "config.yaml").write_text(
+            "skills:\n  preload:\n    - inherited-skill\n"
+        )
+
+        profile_dir = create_profile("coder", clone_config=True, no_alias=True)
+
+        cfg = yaml.safe_load((profile_dir / "config.yaml").read_text())
+        assert cfg["skills"]["preload"] == ["inherited-skill"]
+
+    def test_no_preload_leaves_fresh_profile_without_config(self, profile_env):
+        profile_dir = create_profile("plain", no_alias=True)
+        assert not (profile_dir / "config.yaml").exists()
+
+    def test_write_helper_replaces_existing_list(self, profile_env):
+        profile_dir = create_profile(
+            "reviewer", no_alias=True, preload_skills=["old-skill"]
+        )
+
+        profiles.write_profile_preload_skills(profile_dir, ["new-a", "new-b,new-c"])
+
+        cfg = yaml.safe_load((profile_dir / "config.yaml").read_text())
+        assert cfg["skills"]["preload"] == ["new-a", "new-b", "new-c"]
+
+    def test_write_helper_ignores_empty_input(self, profile_env):
+        profile_dir = create_profile("plain", no_alias=True)
+        profiles.write_profile_preload_skills(profile_dir, ["", "  "])
+        assert not (profile_dir / "config.yaml").exists()

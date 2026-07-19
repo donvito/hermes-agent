@@ -386,3 +386,68 @@ class TestNormalizeSkillLookupName:
         monkeypatch.setattr("agent.skill_utils.get_skills_dir", lambda: tmp_path / "skills")
         outside = str(tmp_path / "outside" / "skill")
         assert normalize_skill_lookup_name(outside) == outside
+
+
+class TestNormalizeSkillIdentifiers:
+    """Tests for normalize_skill_identifiers()."""
+
+    def test_none_and_empty(self):
+        from agent.skill_utils import normalize_skill_identifiers
+
+        assert normalize_skill_identifiers(None) == []
+        assert normalize_skill_identifiers("") == []
+        assert normalize_skill_identifiers([]) == []
+
+    def test_comma_string_split_and_trimmed(self):
+        from agent.skill_utils import normalize_skill_identifiers
+
+        assert normalize_skill_identifiers(" a, b ,,c ") == ["a", "b", "c"]
+
+    def test_list_with_embedded_commas(self):
+        from agent.skill_utils import normalize_skill_identifiers
+
+        assert normalize_skill_identifiers(["a,b", "c", None]) == ["a", "b", "c"]
+
+    def test_order_preserving_dedupe(self):
+        from agent.skill_utils import normalize_skill_identifiers
+
+        assert normalize_skill_identifiers(["b", "a", "b,a,c"]) == ["b", "a", "c"]
+
+
+class TestGetPreloadSkillNames:
+    """Tests for get_preload_skill_names() — skills.preload resolution."""
+
+    def test_reads_from_passed_config_dict(self):
+        from agent.skill_utils import get_preload_skill_names
+
+        cfg = {"skills": {"preload": ["one", "two", "one"]}}
+        assert get_preload_skill_names(cfg) == ["one", "two"]
+
+    def test_comma_string_value_accepted(self):
+        from agent.skill_utils import get_preload_skill_names
+
+        cfg = {"skills": {"preload": "one, two"}}
+        assert get_preload_skill_names(cfg) == ["one", "two"]
+
+    def test_missing_or_malformed_sections_return_empty(self):
+        from agent.skill_utils import get_preload_skill_names
+
+        assert get_preload_skill_names({}) == []
+        assert get_preload_skill_names({"skills": None}) == []
+        assert get_preload_skill_names({"skills": "oops"}) == []
+        assert get_preload_skill_names({"skills": {}}) == []
+
+    def test_reads_profile_config_yaml(self, tmp_path, monkeypatch):
+        from agent import skill_utils
+        from agent.skill_utils import get_preload_skill_names
+
+        hermes_home = tmp_path / ".hermes"
+        hermes_home.mkdir()
+        (hermes_home / "config.yaml").write_text(
+            "skills:\n  preload:\n    - contract-review\n    - case-summary\n",
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        skill_utils._external_dirs_cache_clear()
+
+        assert get_preload_skill_names() == ["contract-review", "case-summary"]

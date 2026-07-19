@@ -106,6 +106,87 @@ def test_main_raises_for_unknown_preloaded_skill(monkeypatch):
         cli_mod.main(skills="missing-skill", list_tools=True)
 
 
+def test_main_merges_config_preload_after_explicit_flags(monkeypatch):
+    """skills.preload from config is appended after explicit -s skills."""
+    import cli as cli_mod
+
+    captured = {}
+
+    def fake_build(skill_ids, task_id=None):
+        captured["skills"] = list(skill_ids)
+        return ("skill prompt", list(skill_ids), [])
+
+    monkeypatch.setattr(cli_mod, "HermesCLI", lambda **kwargs: _DummyCLI(**kwargs))
+    monkeypatch.setattr(cli_mod, "build_preloaded_skills_prompt", fake_build)
+    monkeypatch.delenv("HERMES_IGNORE_RULES", raising=False)
+    monkeypatch.setitem(
+        cli_mod.CLI_CONFIG, "skills", {"preload": ["profile-skill", "explicit-skill"]}
+    )
+
+    with pytest.raises(SystemExit):
+        cli_mod.main(skills="explicit-skill", list_tools=True)
+
+    # Explicit flag first, config-driven appended, duplicate collapsed.
+    assert captured["skills"] == ["explicit-skill", "profile-skill"]
+
+
+def test_main_uses_config_preload_without_flags(monkeypatch):
+    import cli as cli_mod
+
+    captured = {}
+
+    def fake_build(skill_ids, task_id=None):
+        captured["skills"] = list(skill_ids)
+        return ("skill prompt", list(skill_ids), [])
+
+    monkeypatch.setattr(cli_mod, "HermesCLI", lambda **kwargs: _DummyCLI(**kwargs))
+    monkeypatch.setattr(cli_mod, "build_preloaded_skills_prompt", fake_build)
+    monkeypatch.delenv("HERMES_IGNORE_RULES", raising=False)
+    monkeypatch.setitem(cli_mod.CLI_CONFIG, "skills", {"preload": ["profile-skill"]})
+
+    with pytest.raises(SystemExit):
+        cli_mod.main(list_tools=True)
+
+    assert captured["skills"] == ["profile-skill"]
+
+
+def test_main_ignore_rules_skips_config_preload(monkeypatch):
+    import cli as cli_mod
+
+    calls = []
+    monkeypatch.setattr(cli_mod, "HermesCLI", lambda **kwargs: _DummyCLI(**kwargs))
+    monkeypatch.setattr(
+        cli_mod,
+        "build_preloaded_skills_prompt",
+        lambda skill_ids, task_id=None: calls.append(list(skill_ids)) or ("", [], []),
+    )
+    monkeypatch.delenv("HERMES_IGNORE_RULES", raising=False)
+    monkeypatch.setitem(cli_mod.CLI_CONFIG, "skills", {"preload": ["profile-skill"]})
+
+    with pytest.raises(SystemExit):
+        cli_mod.main(list_tools=True, ignore_rules=True)
+
+    assert calls == []
+
+
+def test_main_missing_config_preload_warns_instead_of_raising(monkeypatch):
+    """A stale skills.preload entry must not brick the CLI (unlike -s typos)."""
+    import cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "HermesCLI", lambda **kwargs: _DummyCLI(**kwargs))
+    monkeypatch.setattr(
+        cli_mod,
+        "build_preloaded_skills_prompt",
+        lambda skill_ids, task_id=None: ("", [], ["ghost-skill"]),
+    )
+    monkeypatch.delenv("HERMES_IGNORE_RULES", raising=False)
+    monkeypatch.setitem(cli_mod.CLI_CONFIG, "skills", {"preload": ["ghost-skill"]})
+
+    # SystemExit from list_tools, NOT ValueError — config-only misses degrade.
+    with pytest.raises(SystemExit):
+        cli_mod.main(list_tools=True)
+
+
 def test_show_banner_does_not_print_skills():
     """show_banner() no longer prints the activated skills line — it moved to run()."""
     cli_obj = _make_real_cli(compact=False)
