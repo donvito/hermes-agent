@@ -683,6 +683,15 @@ skills:
   #   - ~/.agents/skills
   #   - /home/shared/team-skills
 
+  # Default preloaded skills — loaded into every new CLI/TUI session as if
+  # passed via `hermes -s <skill>`.  Explicit -s flags stack on top;
+  # --ignore-rules skips these.  Profile distributions ship this key so an
+  # installed profile starts with its bundled skills active, and
+  # `hermes profile create --preload-skills a,b` seeds it for new profiles.
+  # preload:
+  #   - contract-review
+  #   - case-summary
+
 # =============================================================================
 # Agent Behavior
 # =============================================================================
