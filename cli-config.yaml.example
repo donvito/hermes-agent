@@ -674,6 +674,14 @@ skills:
   # Set to 0 to disable.
   creation_nudge_interval: 15
 
+  # Profile default skills — preloaded on every new session for this profile
+  # (CLI, TUI, gateway, cron), as if you passed `hermes -s ...`. Explicit `-s`
+  # values are merged after these with stable dedupe. Missing names warn and
+  # are skipped; `--ignore-rules` suppresses them.
+  # defaults:
+  #   - github-pr-workflow
+  #   - writing-plans
+
   # External skill directories — share skills across tools/agents without
   # copying them into ~/.hermes/skills/.  Each path is expanded (~ and ${VAR})
   # and resolved to an absolute path.  External dirs are read-only: skill
