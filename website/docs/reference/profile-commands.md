@@ -329,7 +329,9 @@ Installs a profile distribution from a git URL or a local directory.
 
 The installer shows the manifest, lists required env vars, and warns about
 cron jobs before asking for confirmation. Required env vars go into a
-`.env.EXAMPLE` file you copy to `.env` and fill in.
+`.env.EXAMPLE` file you copy to `.env` and fill in. The installed profile gets
+Hermes' standard bundled skill catalog in addition to the skills shipped by
+the distribution; a same-named distribution skill takes precedence.
 
 **Examples:**
 
@@ -355,7 +357,9 @@ hermes profile update <name> [--force-config] [--yes]
 
 Re-clones the distribution from its recorded source and applies updates.
 Distribution-owned files (SOUL.md, skills/, cron/, mcp.json) are
-overwritten; user data (memories, sessions, auth, .env) is never touched.
+overwritten, then Hermes' bundled skills are re-seeded alongside the refreshed
+distribution skills. User data (memories, sessions, auth, .env) is never
+touched.
 
 `config.yaml` is preserved by default to keep your local overrides.
 Pass `--force-config` to reset it to the distribution's shipped config.

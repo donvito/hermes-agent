@@ -52,6 +52,8 @@ Update semantics:
 
 * Distribution-owned paths (SOUL.md, mcp.json, skills/, cron/,
   distribution.yaml) are replaced from the new source.
+* Hermes' bundled skills are seeded after install and re-seeded after update,
+  alongside any skills shipped by the distribution.
 * ``config.yaml`` is distribution-owned but preserved on update unless
   ``--force-config`` is passed (user overrides typically live here).
 * User-owned paths (memories/, sessions/, state.db, auth.json, .env,
@@ -617,6 +619,7 @@ def install_distribution(
     from hermes_cli.profiles import (
         check_alias_collision,
         create_wrapper_script,
+        seed_profile_skills,
     )
 
     with tempfile.TemporaryDirectory(prefix="hermes_dist_install_") as tmp:
@@ -637,6 +640,11 @@ def install_distribution(
             plan.manifest,
             preserve_config=False,
         )
+        # Match `hermes profile create`: every new profile gets Hermes'
+        # bundled skill baseline in addition to distribution-specific skills.
+        # The sync is collision-safe and preserves a distribution skill when
+        # it intentionally uses the same name as a bundled skill.
+        seed_profile_skills(plan.target_dir)
 
         if create_alias:
             collision = check_alias_collision(plan.manifest.name)
@@ -660,6 +668,7 @@ def update_distribution(
     from hermes_cli.profiles import (
         get_profile_dir,
         normalize_profile_name,
+        seed_profile_skills,
         validate_profile_name,
     )
 
@@ -695,6 +704,10 @@ def update_distribution(
             plan.manifest,
             preserve_config=plan.preserves_config,
         )
+        # Updating a distribution replaces its skills directory, including
+        # previously seeded bundled skills. Restore the bundled baseline after
+        # every refresh so install and update have the same skill invariant.
+        seed_profile_skills(plan.target_dir)
         return plan
 
 
