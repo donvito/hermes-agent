@@ -40,26 +40,12 @@ from hermes_cli.profile_distribution import (
 
 
 @pytest.fixture()
-def isolated_profile_env(tmp_path, monkeypatch):
+def profile_env(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     default_home = tmp_path / ".hermes"
     default_home.mkdir(exist_ok=True)
     monkeypatch.setenv("HERMES_HOME", str(default_home))
     return tmp_path
-
-
-@pytest.fixture()
-def profile_env(isolated_profile_env, monkeypatch):
-    """Fast profile environment for tests unrelated to bundled skill I/O."""
-    monkeypatch.setattr(
-        "hermes_cli.profiles.seed_profile_skills",
-        lambda *_args, **_kwargs: {
-            "copied": [],
-            "updated": [],
-            "user_modified": [],
-        },
-    )
-    return isolated_profile_env
 
 
 def _make_staging_dir(root: Path, name: str = "src", *, manifest: DistributionManifest = None) -> Path:
@@ -361,114 +347,6 @@ class TestInstall:
         staged = _make_staging_dir(profile_env, "future", manifest=mf)
         with pytest.raises(DistributionError, match="requires Hermes"):
             install_distribution(str(staged), name="future")
-
-
-# ===========================================================================
-# Bundled skill inheritance
-# ===========================================================================
-
-
-class TestBundledSkillInheritance:
-    def test_install_seeds_after_copying_distribution_skills(
-        self, profile_env, monkeypatch
-    ):
-        staged = _make_staging_dir(profile_env, "src")
-        seeded_targets = []
-
-        def fake_seed(target, quiet=False):
-            seeded_targets.append(target)
-            # The distribution payload must land first so its domain skills
-            # coexist with the bundled baseline.
-            assert (target / "skills" / "demo" / "SKILL.md").is_file()
-            inherited = target / "skills" / "bundled-fixture"
-            inherited.mkdir(parents=True)
-            (inherited / "SKILL.md").write_text(
-                "---\nname: bundled-fixture\ndescription: Bundled fixture.\n---\n"
-            )
-            return {"copied": ["bundled-fixture"]}
-
-        monkeypatch.setattr(
-            "hermes_cli.profiles.seed_profile_skills",
-            fake_seed,
-        )
-
-        plan = install_distribution(str(staged), name="specialist")
-
-        assert seeded_targets == [plan.target_dir]
-        assert (plan.target_dir / "skills" / "demo" / "SKILL.md").is_file()
-        assert (
-            plan.target_dir / "skills" / "bundled-fixture" / "SKILL.md"
-        ).is_file()
-
-    def test_update_reseeds_after_replacing_distribution_skills(
-        self, profile_env, monkeypatch
-    ):
-        staged = _make_staging_dir(profile_env, "src")
-        seed_calls = []
-
-        def fake_seed(target, quiet=False):
-            seed_calls.append(target)
-            inherited = target / "skills" / "bundled-fixture"
-            # A distribution refresh replaces skills/, so the previous bundled
-            # copy must be gone before the installer restores it.
-            assert not inherited.exists()
-            inherited.mkdir(parents=True)
-            (inherited / "SKILL.md").write_text(
-                f"seed pass {len(seed_calls)}\n"
-            )
-            return {"copied": ["bundled-fixture"]}
-
-        monkeypatch.setattr(
-            "hermes_cli.profiles.seed_profile_skills",
-            fake_seed,
-        )
-
-        plan = install_distribution(str(staged), name="specialist")
-        (staged / "skills" / "demo" / "SKILL.md").write_text(
-            "distribution v2\n"
-        )
-
-        update_distribution("specialist")
-
-        assert seed_calls == [plan.target_dir, plan.target_dir]
-        assert (
-            plan.target_dir / "skills" / "bundled-fixture" / "SKILL.md"
-        ).read_text() == "seed pass 2\n"
-        assert (
-            plan.target_dir / "skills" / "demo" / "SKILL.md"
-        ).read_text() == "distribution v2\n"
-
-    def test_real_install_and_update_keep_bundled_baseline(
-        self, isolated_profile_env
-    ):
-        """Exercise the real subprocess sync against an isolated HERMES_HOME."""
-        staged = _make_staging_dir(isolated_profile_env, "src")
-        plan = install_distribution(str(staged), name="specialist")
-
-        skills_dir = plan.target_dir / "skills"
-        inherited_before = {
-            skill.relative_to(skills_dir)
-            for skill in skills_dir.rglob("SKILL.md")
-            if skill.parent.name != "demo"
-        }
-        assert (skills_dir / "demo" / "SKILL.md").is_file()
-        assert inherited_before
-        assert (skills_dir / ".bundled_manifest").is_file()
-
-        (staged / "skills" / "demo" / "SKILL.md").write_text(
-            "distribution v2\n"
-        )
-        update_distribution("specialist")
-
-        inherited_after = {
-            skill.relative_to(skills_dir)
-            for skill in skills_dir.rglob("SKILL.md")
-            if skill.parent.name != "demo"
-        }
-        assert inherited_after == inherited_before
-        assert (skills_dir / "demo" / "SKILL.md").read_text() == (
-            "distribution v2\n"
-        )
 
 
 # ===========================================================================

@@ -28,15 +28,10 @@ my-research-agent/
 ├── distribution.yaml    # manifest: name, version, env-var requirements
 ├── SOUL.md              # the agent's personality / system prompt
 ├── config.yaml          # model, temperature, reasoning, tool defaults
-├── skills/              # distribution-specific skills
+├── skills/              # bundled skills that come with the agent
 ├── cron/                # scheduled tasks the agent runs
 └── mcp.json             # MCP servers the agent connects to
 ```
-
-On install, Hermes adds its standard bundled skill catalog alongside the
-distribution-specific skills. If both provide a skill with the same name, the
-distribution's copy is preserved. Updates refresh the distribution's skills
-and then restore the standard bundled catalog.
 
 Recipients run:
 
@@ -249,7 +244,7 @@ When an installer updates to a new version, some things get replaced (author's d
 
 | Category | Paths | On update |
 |---|---|---|
-| **Distribution-owned** | `SOUL.md`, `config.yaml`, `mcp.json`, `skills/`, `cron/`, `distribution.yaml` | Replaced from the new clone; Hermes' bundled skills are then re-seeded alongside the distribution skills |
+| **Distribution-owned** | `SOUL.md`, `config.yaml`, `mcp.json`, `skills/`, `cron/`, `distribution.yaml` | Replaced from the new clone |
 | **Config override** | `config.yaml` | Actually preserved by default — the installer may have tuned model or provider. Pass `--force-config` on update to reset. |
 | **User-owned** | `memories/`, `sessions/`, `state.db*`, `auth.json`, `.env`, `logs/`, `workspace/`, `plans/`, `home/`, `*_cache/`, `local/` | Never touched |
 
@@ -281,9 +276,8 @@ What happens:
 3. Checks each required env var against your shell environment and the target profile's existing `.env`. Marks each as `✓ set` or `needs setting` so you know exactly what to configure.
 4. Asks for confirmation. Pass `-y` / `--yes` to skip.
 5. Copies distribution-owned files into `~/.hermes/profiles/research-bot/` (or wherever the manifest's `name` resolves). The [hard-excluded paths](#whats-not-in-a-distribution-ever) are stripped during this copy, even if the author accidentally left them in the repo.
-6. Seeds Hermes' standard bundled skills alongside the distribution's own skills.
-7. Writes `.env.EXAMPLE` with the required keys commented out — copy to `.env` and fill in.
-8. With `--alias`, creates a wrapper so you can run `research-bot chat` directly.
+6. Writes `.env.EXAMPLE` with the required keys commented out — copy to `.env` and fill in.
+7. With `--alias`, creates a wrapper so you can run `research-bot chat` directly.
 
 ### Source types
 
@@ -389,9 +383,8 @@ What happens:
 
 1. Re-clones the repo from the recorded source URL.
 2. Replaces distribution-owned files (SOUL, skills, cron, mcp.json).
-3. Re-seeds Hermes' bundled skills so they remain available alongside the refreshed distribution skills.
-4. **Preserves** your `config.yaml` — you may have tuned the model, temperature, or other settings. Pass `--force-config` to overwrite.
-5. **Never touches** user data: memories, sessions, auth, `.env`, logs, state.
+3. **Preserves** your `config.yaml` — you may have tuned the model, temperature, or other settings. Pass `--force-config` to overwrite.
+4. **Never touches** user data: memories, sessions, auth, `.env`, logs, state.
 
 No re-downloading the whole archive. No stomping your local changes to config. No deleting your conversation history.
 
