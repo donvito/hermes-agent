@@ -176,6 +176,17 @@ hermes chat -s github-pr-workflow -s github-auth
 
 Hermes loads each named skill into the session prompt before the first turn. The same flag works in interactive mode and single-query mode.
 
+To make a set of skills load in **every** session of a profile without retyping `-s`, list them under `skills.preload` in that profile's `config.yaml`:
+
+```yaml
+skills:
+  preload:
+    - contract-review
+    - case-summary
+```
+
+Explicit `-s` flags are added on top of the configured list, and `--ignore-rules` skips the configured list along with the other auto-injected context. Profile distributions ship this key so an installed profile starts with its bundled skills active, and `hermes profile create <name> --preload-skills a,b` seeds it for hand-made profiles.
+
 ## Skill Slash Commands
 
 Every installed skill in `~/.hermes/skills/` is automatically registered as a slash command. The skill name becomes the command:

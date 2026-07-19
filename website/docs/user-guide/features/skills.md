@@ -91,6 +91,25 @@ hermes chat --toolsets skills -q "What skills do you have?"
 hermes chat --toolsets skills -q "Show me the axolotl skill"
 ```
 
+### Default preloaded skills (`skills.preload`)
+
+Preload skills for a single session with `hermes -s <skill>` (see [Preloading Skills at Launch](/user-guide/cli#preloading-skills-at-launch)). To make skills load in **every** new CLI/TUI session of a profile, list them under `skills.preload` in that profile's `config.yaml`:
+
+```yaml
+skills:
+  preload:
+    - contract-review
+    - case-summary
+```
+
+This is how role profiles keep their skills always active:
+
+- **Profile distributions** ship the key in their `config.yaml`, so an installed profile (e.g. a legal assistant) starts with its bundled skills loaded.
+- **`hermes profile create <name> --preload-skills a,b`** seeds the key for a hand-made profile.
+- **`hermes profile create <name> --clone`** copies `config.yaml`, so a cloned profile inherits the source profile's preload list.
+
+Explicit `-s` flags are added on top of the configured list. `--ignore-rules` skips the configured list, and configured names that can't be found are skipped with a warning rather than failing the session.
+
 ## Learning a skill from sources (`/learn`)
 
 `/learn` is the fast way to turn something you already know — or a pile of

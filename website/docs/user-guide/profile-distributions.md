@@ -259,6 +259,19 @@ distribution_owned:
 
 When omitted, the defaults above apply — which is what most distributions want.
 
+### Preload your skills by default
+
+Skills that ship under `skills/` are installed but only load when the user invokes them. If your profile's skills should be active in **every** session (typical for role profiles like a legal or research assistant), list them under `skills.preload` in the distribution's `config.yaml`:
+
+```yaml
+skills:
+  preload:
+    - arxiv-search
+    - paper-summarization
+```
+
+Installers then get those skills loaded automatically each time they launch the profile, exactly as if they had passed `hermes -s arxiv-search -s paper-summarization`. The key is plain config — installers can trim the list in their own `config.yaml`, and older Hermes versions simply ignore it.
+
 ---
 
 ## For installers: using a distribution

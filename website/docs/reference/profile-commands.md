@@ -86,6 +86,7 @@ Creates a new profile.
 | `--no-alias` | Skip wrapper script creation. |
 | `--description "<text>"` | One- or two-sentence description of what this profile is good at. Used by the kanban orchestrator to route tasks based on role instead of profile name alone. Skip and add later via `hermes profile describe`. Persisted in `<profile_dir>/profile.yaml`. |
 | `--no-skills` | Create an **empty** profile with zero bundled skills enabled. Writes a `.no-bundled-skills` marker into the profile so future `hermes update` runs won't re-seed the bundled set, and refuses to combine with `--clone`, `--clone-from`, or `--clone-all` (which would copy skills in anyway). Useful for narrow orchestrator profiles or sandbox profiles that should not inherit the full skill catalog. To toggle this on an already-created profile (including the default `~/.hermes`), use `hermes skills opt-out` / `hermes skills opt-in`. |
+| `--preload-skills <a,b>` | Comma-separated skill names written to the new profile's `skills.preload` config — the profile's **default preloaded skills**. Every new CLI/TUI session of the profile loads them automatically, as if launched with `-s a -s b`. When combined with `--clone`/`--clone-all` the key is merged into the cloned `config.yaml` (a cloned config's own `skills.preload` carries over even without this flag). Edit `skills.preload` in the profile's `config.yaml` to change the list later. |
 
 Creating a profile does **not** make that profile directory the default project/workspace directory for terminal commands. If you want a profile to start in a specific project, set `terminal.cwd` in that profile's `config.yaml`.
 
@@ -106,6 +107,9 @@ hermes profile create work2 --clone-from work
 
 # Clone everything from a specific profile
 hermes profile create work2-backup --clone-from work --clone-all
+
+# New profile whose sessions always start with these skills loaded
+hermes profile create reviewer --preload-skills contract-review,case-summary
 ```
 
 ## `hermes profile describe`
