@@ -2365,6 +2365,13 @@ DEFAULT_CONFIG = {
     # always goes to ~/.hermes/skills/.
     "skills": {
         "external_dirs": [],   # e.g. ["~/.agents/skills", "/shared/team-skills"]
+        # Default preloaded skills for this profile: skill names loaded into
+        # every new CLI/TUI session as if passed via `hermes -s <skill>`.
+        # Profile distributions ship this key so an installed profile starts
+        # with its bundled skills active; `hermes profile create
+        # --preload-skills a,b` seeds it for hand-made profiles. Explicit
+        # `-s` flags are added on top; `--ignore-rules` skips these.
+        "preload": [],
         # Substitute ${HERMES_SKILL_DIR} and ${HERMES_SESSION_ID} in SKILL.md
         # content with the absolute skill directory and the active session id
         # before the agent sees it.  Lets skill authors reference bundled

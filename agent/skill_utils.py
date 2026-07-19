@@ -400,6 +400,58 @@ def _normalize_string_set(values) -> Set[str]:
     return {str(v).strip() for v in values if str(v).strip()}
 
 
+def normalize_skill_identifiers(values) -> List[str]:
+    """Normalize a skills value into an ordered, deduplicated list.
+
+    Accepts ``None``, a comma-separated string, or a list/tuple whose items
+    may themselves be comma-separated. Order is preserved (first occurrence
+    wins) because preload order determines the order skills are injected
+    into the session prompt.
+    """
+    if not values:
+        return []
+    if isinstance(values, str):
+        raw_items = [values]
+    elif isinstance(values, (list, tuple, set)):
+        raw_items = [str(v) for v in values if v is not None]
+    else:
+        raw_items = [str(values)]
+
+    result: List[str] = []
+    seen: Set[str] = set()
+    for raw in raw_items:
+        for part in raw.split(","):
+            name = part.strip()
+            if name and name not in seen:
+                seen.add(name)
+                result.append(name)
+    return result
+
+
+def get_preload_skill_names(config: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Read ``skills.preload`` — the profile's default preloaded skills.
+
+    These are skill identifiers the profile wants active in every new
+    session, exactly as if the user had passed ``hermes -s <skill>``.
+    Profile distributions (and ``hermes profile create --preload-skills``)
+    write this key into the profile's config.yaml so a freshly installed
+    or created profile launches with its skills already loaded.
+
+    Args:
+        config: An already-loaded config dict (callers that hold one, e.g.
+            the TUI gateway's per-session config, should pass it so the
+            per-session HERMES_HOME override is honored). When *None*, the
+            active profile's config.yaml is read directly.
+    """
+    parsed = config if isinstance(config, dict) else _load_raw_config()
+    if not parsed:
+        return []
+    skills_cfg = parsed.get("skills")
+    if not isinstance(skills_cfg, dict):
+        return []
+    return normalize_skill_identifiers(skills_cfg.get("preload"))
+
+
 # ── External skills directories ──────────────────────────────────────────
 
 # (config_path_str, mtime_ns) -> resolved external dirs list.  Keyed by

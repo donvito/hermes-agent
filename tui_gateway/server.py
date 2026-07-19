@@ -4169,6 +4169,29 @@ def _parse_tui_skills_env() -> list[str]:
     return skills
 
 
+def _resolve_startup_skills(cfg: dict) -> tuple[list[str], set[str]]:
+    """Resolve the skills to preload for a new session.
+
+    Returns ``(startup_skills, explicit_skills)`` — explicit
+    ``HERMES_TUI_SKILLS`` entries first, then the profile's default
+    preloaded skills (``skills.preload`` from *cfg*, so a per-session
+    profile override loads THAT profile's list). Mirrors cli.py's ``-s``
+    merge; ``HERMES_IGNORE_RULES`` skips the config-driven list together
+    with the other auto-injected context. ``explicit_skills`` lets the
+    caller hard-fail only when an explicitly requested skill is missing
+    (config-driven misses degrade to a warning).
+    """
+    startup_skills = _parse_tui_skills_env()
+    explicit_skills = set(startup_skills)
+    if not is_truthy_value(os.environ.get("HERMES_IGNORE_RULES")):
+        from agent.skill_utils import get_preload_skill_names
+
+        for preload_name in get_preload_skill_names(cfg):
+            if preload_name not in explicit_skills:
+                startup_skills.append(preload_name)
+    return startup_skills, explicit_skills
+
+
 def _load_fallback_model():
     """Return the configured fallback chain for TUI-created agents.
 
@@ -4550,7 +4573,7 @@ def _make_agent(
     cfg = _load_cfg()
     agent_cfg = cfg.get("agent") or {}
     system_prompt = _prompt_text(agent_cfg.get("system_prompt", ""))
-    startup_skills = _parse_tui_skills_env()
+    startup_skills, explicit_skills = _resolve_startup_skills(cfg)
     if startup_skills:
         from agent.skill_commands import build_preloaded_skills_prompt
 
@@ -4570,6 +4593,15 @@ def _make_agent(
                     "List available skills with `hermes skills list`.",
                     missing_display,
                     ", ".join(loaded_skills),
+                )
+            elif not (explicit_skills & set(missing_skills)):
+                # All missing skills came from config-driven skills.preload —
+                # warn instead of failing the session build (mirrors cli.py).
+                logger.warning(
+                    "Preload skill(s) from skills.preload not found, "
+                    "skipping: %s. "
+                    "List available skills with `hermes skills list`.",
+                    missing_display,
                 )
             else:
                 raise ValueError(f"Unknown skill(s): {missing_display}")

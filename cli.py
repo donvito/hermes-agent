@@ -16082,6 +16082,21 @@ def main(
     
     parsed_skills = _parse_skills_argument(skills)
 
+    # Merge the profile's default preloaded skills (`skills.preload` in
+    # config.yaml) on top of any explicit -s flags. This is how installed
+    # profile distributions and `hermes profile create --preload-skills`
+    # get their skills active in every session without the user retyping
+    # `-s`. `--ignore-rules` skips the config-driven ones (it already skips
+    # the other auto-injected context), and explicit flags keep priority in
+    # the injection order.
+    explicit_skills = set(parsed_skills)
+    _skip_rules = ignore_rules or os.environ.get("HERMES_IGNORE_RULES") == "1"
+    if not _skip_rules:
+        from agent.skill_utils import get_preload_skill_names
+        for _preload_name in get_preload_skill_names(CLI_CONFIG):
+            if _preload_name not in explicit_skills:
+                parsed_skills.append(_preload_name)
+
     # Create CLI instance
     cli = HermesCLI(
         model=model,
@@ -16117,6 +16132,17 @@ def main(
                     "List available skills with `hermes skills list`.",
                     missing_display,
                     ", ".join(loaded_skills),
+                )
+            elif not (explicit_skills & set(missing_skills)):
+                # Every missing skill came from config-driven preload
+                # (skills.preload) — degrade to a warning so a stale config
+                # entry (e.g. a fresh profile whose skills haven't been
+                # seeded yet) doesn't brick the CLI.
+                logger.warning(
+                    "Preload skill(s) from skills.preload not found, "
+                    "skipping: %s. "
+                    "List available skills with `hermes skills list`.",
+                    missing_display,
                 )
             else:
                 raise ValueError(f"Unknown skill(s): {missing_display}")
