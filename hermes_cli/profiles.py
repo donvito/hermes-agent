@@ -995,6 +995,7 @@ def create_profile(
     no_alias: bool = False,
     no_skills: bool = False,
     description: Optional[str] = None,
+    preload_skills: Optional[List[str]] = None,
 ) -> Path:
     """Create a new profile directory.
 
@@ -1017,6 +1018,11 @@ def create_profile(
         a marker file so ``hermes update`` skips re-seeding this profile's
         skills. Mutually exclusive with ``clone_config``/``clone_all`` (those
         explicitly copy skills from the source).
+    preload_skills:
+        Skill names written to ``skills.preload`` in the new profile's
+        config.yaml — its default preloaded skills, loaded into every new
+        session as if passed via ``hermes -s``. Merged into a cloned
+        config.yaml when combined with ``--clone``/``--clone-all``.
 
     Returns
     -------
@@ -1135,6 +1141,16 @@ def create_profile(
         except Exception:
             pass  # best-effort — don't fail profile creation over this
 
+    # Seed the profile's default preloaded skills (skills.preload). Written
+    # after config cloning so the key merges into a cloned config.yaml
+    # instead of being overwritten by it.
+    if preload_skills:
+        try:
+            write_profile_preload_skills(profile_dir, preload_skills)
+        except Exception as e:
+            # Non-fatal — the user can set skills.preload in config.yaml later.
+            print(f"⚠ Could not write skills.preload: {e}")
+
     # Write the opt-out marker so seed_profile_skills() and `hermes update`'s
     # all-profile sync loop both skip this profile for bundled-skill seeding.
     if no_skills:
@@ -1178,6 +1194,44 @@ def create_profile(
     _maybe_register_gateway_service(canon)
 
     return profile_dir
+
+
+def write_profile_preload_skills(profile_dir: Path, skill_names: List[str]) -> None:
+    """Write ``skills.preload`` into a profile's config.yaml.
+
+    Creates the config file if the profile doesn't have one yet (fresh
+    non-clone creates); otherwise merges the key into the existing config
+    (clone / distribution installs), replacing any previous preload list.
+    Every new session of the profile then loads these skills as if the
+    user had passed ``hermes -s <skill>``.
+    """
+    from agent.skill_utils import normalize_skill_identifiers
+
+    normalized = normalize_skill_identifiers(skill_names)
+    if not normalized:
+        return
+
+    import yaml
+
+    config_path = profile_dir / "config.yaml"
+    existing: dict = {}
+    if config_path.is_file():
+        loaded = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        if isinstance(loaded, dict):
+            existing = loaded
+
+    skills_cfg = existing.get("skills")
+    if not isinstance(skills_cfg, dict):
+        skills_cfg = {}
+        existing["skills"] = skills_cfg
+    skills_cfg["preload"] = normalized
+
+    tmp = config_path.with_suffix(".yaml.tmp")
+    tmp.write_text(
+        yaml.safe_dump(existing, sort_keys=False, default_flow_style=False),
+        encoding="utf-8",
+    )
+    tmp.replace(config_path)
 
 
 def seed_profile_skills(profile_dir: Path, quiet: bool = False) -> Optional[dict]:

@@ -56,6 +56,14 @@ def build_profile_parser(subparsers, *, cmd_profile: Callable) -> None:
         help="Create an empty profile with no bundled skills (opts out of `hermes update` skill sync)",
     )
     profile_create.add_argument(
+        "--preload-skills",
+        metavar="SKILLS",
+        default=None,
+        help="Comma-separated skill names written to the new profile's "
+             "skills.preload config, so every session starts with them "
+             "loaded (same as launching with `-s`).",
+    )
+    profile_create.add_argument(
         "--description",
         default=None,
         help="One- or two-sentence description of what this profile is good at. "

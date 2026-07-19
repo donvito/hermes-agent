@@ -11336,6 +11336,13 @@ def cmd_profile(args):
             clone_from = getattr(args, "clone_from", None)
             clone_config = clone or clone_from is not None
 
+            preload_skills_raw = getattr(args, "preload_skills", None)
+            preload_skills = None
+            if preload_skills_raw:
+                from agent.skill_utils import normalize_skill_identifiers
+
+                preload_skills = normalize_skill_identifiers(preload_skills_raw)
+
             profile_dir = create_profile(
                 name=name,
                 clone_from=clone_from,
@@ -11344,8 +11351,14 @@ def cmd_profile(args):
                 no_alias=no_alias,
                 no_skills=no_skills,
                 description=getattr(args, "description", None),
+                preload_skills=preload_skills,
             )
             print(f"\nProfile '{name}' created at {profile_dir}")
+            if preload_skills:
+                print(
+                    "Default preloaded skills (skills.preload): "
+                    + ", ".join(preload_skills)
+                )
 
             if clone_config or clone_all:
                 source_label = (
