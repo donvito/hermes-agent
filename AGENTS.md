@@ -1431,3 +1431,45 @@ test('windowsHide defaults to true on Windows, is left alone elsewhere', () => {
 If the logic lives inline in a god-file (`main.ts`, `cli.py`,
 `gateway/run.py`) and extracting it feels disruptive: that's the actual
 signal to do the extraction, not to regex around it.
+
+---
+
+## Cursor Cloud specific instructions
+
+Durable, non-obvious notes for cloud agents. The startup update script already
+refreshes dependencies (`uv sync --extra all --extra dev --locked` + root
+`npm install`), so you don't need to reinstall. Standard commands are already
+documented above (`scripts/run_tests.sh`, the TUI Dev Commands block, the
+dashboard/desktop sections) — prefer those.
+
+- **Python env is `.venv/` (uv-managed).** Run the CLI as `.venv/bin/hermes …`
+  or `source .venv/bin/activate` first. `scripts/run_tests.sh` auto-discovers
+  `.venv`. `uv` lives at `~/.local/bin/uv` (already on PATH via `.bashrc`).
+- **The dev install is the curated `[all,dev]` extra set, not every extra.**
+  `[all]` = cron/cli/pty/mcp/homeassistant/sms/acp/google/web/youtube only.
+  Backends like `voice`, `bedrock`, `matrix`, `anthropic`, `honcho`, `mem0`
+  are separate extras (lazy-installed at first use via `tools/lazy_deps.py`);
+  don't expect `sounddevice`, `boto3`, etc. to be importable by default.
+- **No LLM provider key ships in the environment.** Any real agent turn (CLI
+  chat, TUI, dashboard Chat page, gateway) fails with `No inference provider
+  configured`. To enable chat, put a provider key (e.g. `OPENROUTER_API_KEY`,
+  `OPENAI_API_KEY`, or a Nous Portal login) in `~/.hermes/.env` (secrets only).
+  Non-LLM core features work without a key — e.g. `hermes cron create <sched>
+  --script <s> --no-agent` (runs a script on schedule, delivers stdout to
+  `~/.hermes/cron/output/`), kanban, session/config management.
+- **Dashboard:** build the SPA once with `npm run build --workspace web`
+  (emits to `hermes_cli/web_dist/`), then serve with
+  `.venv/bin/hermes dashboard --no-open --skip-build --port 9119`. On a
+  loopback bind the SPA HTML auto-injects the session token, so a browser
+  opening `http://127.0.0.1:9119/` is authenticated with no login; the JSON
+  API otherwise requires `Authorization: Bearer <token>`.
+- **Frontends:** root `npm install` installs all workspaces (`apps/*`,
+  `ui-tui`, `web`, `tests-js`). Build TUI with `npm run build --workspace
+  ui-tui`. Per-workspace `npm run check` also runs the build+test chain;
+  `npm run lint --workspace <w>` is the fast lint-only path.
+- **Known environmental test failures in this headless VM (not regressions):**
+  `tests/tools/test_voice_mode.py` audio-availability tests (no PortAudio /
+  audio device), `tests/tools/test_skills_tool_discovery_cache.py`
+  nested-category cache invalidation (coarse overlayfs mtime resolution), and
+  a `tests/agent/test_copilot_acp_client.py` HOME-preservation test. The rest
+  of the suite passes.
